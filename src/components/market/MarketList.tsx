@@ -3,6 +3,8 @@
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
+import useSWR from "swr";
+import type { MarketCapRankingResponse } from "@/lib/market/assetMarketCapTypes";
 
 import {
   useMarketStore,
@@ -213,7 +215,8 @@ function createCryptoRow(
 
 function createMetalRow(
   asset: "gold" | "silver",
-  items: MetalsSummaryItem[] | undefined
+  items: MetalsSummaryItem[] | undefined,
+  estimatedMarketCap: number | null
 ): MarketRow | null {
   if (!items?.length) {
     return null;
@@ -277,7 +280,9 @@ function createMetalRow(
         item.change7dPct
       ),
 
-    marketCap: null,
+    // Estimated above-ground valuation, supplied by AssetMarketCap.
+    // Keep the spot-price summary and price charts on their existing feeds.
+    marketCap: estimatedMarketCap,
 
     volume24h: null,
 
@@ -544,6 +549,26 @@ export default function MarketList({
       (state) => state.metalsSummary
     );
 
+  // Use the exact same cached Value Visuals route as the homepage.
+  // This fetch does not include or expose the provider's API key.
+  const { data: marketCapRanking } = useSWR<MarketCapRankingResponse>(
+    `/api/public/market-caps?currency=${currency}&limit=100`,
+    async (url: string) => {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`Market-cap feed returned ${response.status}`);
+      return (await response.json()) as MarketCapRankingResponse;
+    },
+    {
+      refreshInterval: 15 * 60 * 1000,
+      revalidateOnFocus: false,
+      dedupingInterval: 60_000,
+    }
+  );
+  const matchingCaps = marketCapRanking?.currency.toLowerCase() === currency
+    ? marketCapRanking.data : [];
+  const goldMarketCap = matchingCaps.find((row) => row.trackedAsset === "gold")?.marketCap ?? null;
+  const silverMarketCap = matchingCaps.find((row) => row.trackedAsset === "silver")?.marketCap ?? null;
+
   /*
    * These are the SAME individual CoinStats
    * objects already used by CryptoTopTiles
@@ -616,13 +641,15 @@ export default function MarketList({
       const gold =
         createMetalRow(
           "gold",
-          metalsSummary?.items
+          metalsSummary?.items,
+          goldMarketCap
         );
 
       const silver =
         createMetalRow(
           "silver",
-          metalsSummary?.items
+          metalsSummary?.items,
+          silverMarketCap
         );
 
       if (bitcoin) {
@@ -650,6 +677,8 @@ export default function MarketList({
       cryptoSummary,
       metalsSummary,
       currency,
+      goldMarketCap,
+      silverMarketCap,
       bitcoinStats,
       ethereumStats,
       moneroStats,
@@ -714,6 +743,7 @@ export default function MarketList({
   return (
     <section
       className={`
+        mi-market-list
         overflow-hidden
         rounded-2xl
         border
@@ -743,11 +773,11 @@ export default function MarketList({
           uppercase
           tracking-wider
           text-muted-foreground
-          sm:grid
-          sm:px-5
+          lg:grid
+          lg:px-5
         "
       >
-        <div className="col-span-3">
+        <div className="col-span-2">
           Asset
         </div>
 
@@ -763,7 +793,7 @@ export default function MarketList({
           7d
         </div>
 
-        <div className="col-span-2 text-center">
+        <div className="col-span-3 text-center">
           7D Chart
         </div>
 
@@ -780,7 +810,7 @@ export default function MarketList({
         </div>
       </div>
 
-      <div className="divide-y divide-border/50">
+      <div className="mi-market-rows lg:divide-y lg:divide-border/50">
         {assets.map(
           (asset, index) => (
             <MarketRowItem
@@ -811,6 +841,7 @@ function Header() {
   return (
     <div
       className="
+        mi-market-list-header
         flex
         items-center
         justify-between
@@ -818,7 +849,7 @@ function Header() {
         border-border/60
         px-4
         py-4
-        sm:px-5
+        lg:px-5
       "
     >
       <div>
@@ -849,7 +880,7 @@ function Header() {
           text-muted-foreground
         "
       >
-        <span className="size-1.5 rounded-full bg-emerald-500" />
+        <span className="size-1.5 rounded-full bg-slate-500" />
         Live
       </div>
     </div>
@@ -881,6 +912,7 @@ function MarketRowItem({
     <Link
       href={`/dashboard/${asset.id}`}
       className="
+        mi-market-card
         block
         transition-colors
         hover:bg-muted/30
@@ -894,18 +926,18 @@ function MarketRowItem({
       <div
         className="
           grid
-          grid-cols-1
+          grid-cols-2
           gap-3
           px-4
           py-4
-          sm:grid-cols-12
-          sm:items-center
-          sm:gap-4
-          sm:px-5
+          lg:grid-cols-12
+          lg:items-center
+          lg:gap-4
+          lg:px-5
         "
       >
         {/* Asset */}
-        <div className="flex min-w-0 items-center gap-3 sm:col-span-3">
+        <div className="col-span-2 flex min-w-0 items-center gap-3 lg:col-span-2">
           <span
             className="
               hidden
@@ -914,7 +946,7 @@ function MarketRowItem({
               text-xs
               tabular-nums
               text-muted-foreground/60
-              sm:block
+              lg:block
             "
           >
             {index + 1}
@@ -940,8 +972,8 @@ function MarketRowItem({
         </div>
 
         {/* Price */}
-        <div className="flex items-center justify-between sm:col-span-2 sm:block sm:text-right">
-          <span className="text-xs text-muted-foreground sm:hidden">
+        <div className="mi-metric order-2 col-span-1 flex items-center justify-between lg:order-none lg:col-span-2 lg:block lg:text-right">
+          <span className="text-xs text-muted-foreground lg:hidden">
             Price
           </span>
 
@@ -954,8 +986,8 @@ function MarketRowItem({
         </div>
 
         {/* 24h */}
-        <div className="flex items-center justify-between sm:col-span-1 sm:block sm:text-right">
-          <span className="text-xs text-muted-foreground sm:hidden">
+        <div className="mi-metric order-2 col-span-1 flex items-center justify-between lg:order-none lg:col-span-1 lg:block lg:text-right">
+          <span className="text-xs text-muted-foreground lg:hidden">
             24h
           </span>
 
@@ -964,7 +996,7 @@ function MarketRowItem({
               asset.change24hPct === null
                 ? "text-muted-foreground"
                 : positive24h
-                  ? "text-emerald-500"
+                  ? "text-foreground"
                   : "text-red-500"
             }`}
           >
@@ -975,8 +1007,8 @@ function MarketRowItem({
         </div>
 
         {/* 7d */}
-        <div className="flex items-center justify-between sm:col-span-1 sm:block sm:text-right">
-          <span className="text-xs text-muted-foreground sm:hidden">
+        <div className="mi-metric order-2 col-span-1 flex items-center justify-between lg:order-none lg:col-span-1 lg:block lg:text-right">
+          <span className="text-xs text-muted-foreground lg:hidden">
             7d
           </span>
 
@@ -985,7 +1017,7 @@ function MarketRowItem({
               asset.change7dPct === null
                 ? "text-muted-foreground"
                 : positive7d
-                  ? "text-emerald-500"
+                  ? "text-foreground"
                   : "text-red-500"
             }`}
           >
@@ -996,21 +1028,22 @@ function MarketRowItem({
         </div>
 
         {/* 7D Chart */}
-        <div className="flex items-center justify-between sm:col-span-2 sm:justify-center">
-          <span className="text-xs text-muted-foreground sm:hidden">
+        <div className="mi-chart order-1 col-span-2 flex items-center justify-between lg:order-none lg:col-span-3 lg:justify-center">
+          <span className="text-xs text-muted-foreground lg:hidden">
             7D Chart
           </span>
 
-          <div className="w-full max-w-[140px]">
+          <div className="w-full min-w-0">
             <MarketChart
               asset={asset.id}
+              className="mi-market-chart"
             />
           </div>
         </div>
 
         {/* 24h Volume */}
-        <div className="flex items-center justify-between sm:col-span-1 sm:block sm:text-right">
-          <span className="text-xs text-muted-foreground sm:hidden">
+        <div className="mi-metric order-2 col-span-1 flex items-center justify-between lg:order-none lg:col-span-1 lg:block lg:text-right">
+          <span className="text-xs text-muted-foreground lg:hidden">
             Volume
           </span>
 
@@ -1029,19 +1062,18 @@ function MarketRowItem({
           )}
         </div>
 
-        {/* Market Cap */}
-        <div className="flex items-center justify-between sm:col-span-1 sm:block sm:text-right">
-          <span className="text-xs text-muted-foreground sm:hidden">
+        {/* Market Cap: crypto observed market cap; metals estimated above-ground valuation */}
+        <div className="mi-metric order-2 col-span-1 flex items-center justify-between lg:order-none lg:col-span-1 lg:block lg:text-right">
+          <span className="text-xs text-muted-foreground lg:hidden">
             Market Cap
           </span>
 
-          {asset.type ===
-          "crypto" ? (
-            <span className="text-sm font-medium tabular-nums">
-              {formatCompactCurrency(
-                asset.marketCap,
-                currency
-              )}
+          {asset.marketCap !== null ? (
+            <span
+              className="text-sm font-medium tabular-nums"
+              title={asset.type === "metal" ? "Estimated market cap · AssetMarketCap" : undefined}
+            >
+              {formatCompactCurrency(asset.marketCap, currency)}
             </span>
           ) : (
             <span className="text-sm font-medium tabular-nums text-muted-foreground">
@@ -1051,8 +1083,8 @@ function MarketRowItem({
         </div>
 
         {/* Dominance */}
-        <div className="flex items-center justify-between sm:col-span-1 sm:block sm:text-right">
-          <span className="text-xs text-muted-foreground sm:hidden">
+        <div className="mi-metric order-2 col-span-1 flex items-center justify-between lg:order-none lg:col-span-1 lg:block lg:text-right">
+          <span className="text-xs text-muted-foreground lg:hidden">
             Dominance
           </span>
 
