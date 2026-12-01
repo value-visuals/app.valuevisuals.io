@@ -5,24 +5,46 @@ on:
     branches: [main, qa, test]
   workflow_dispatch:
 
+permissions:
+  contents: read
+  actions: read
+
 env:
-  # Pull image repo from the DOCKERHUB environment secret
-  DOCKERHUB_REPO: ${{ secrets.DOCKERHUB_REPO }}
   BUILD_CONTEXT: .
   DOCKERFILE: Dockerfile
 
 jobs:
   build-and-push:
     name: Build & Push (${{ github.ref_name }})
+
+    if: |
+      github.ref == 'refs/heads/main' ||
+      github.ref == 'refs/heads/qa' ||
+      github.ref == 'refs/heads/test'
+
     runs-on: ubuntu-latest
     environment: DOCKERHUB
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
-      - name: Set up QEMU (multi-arch)
-        uses: docker/setup-qemu-action@v3
+      - name: Precheck required secrets
+        env:
+          _UN: ${{ secrets.DOCKERHUB_UN }}
+          _PAT: ${{ secrets.DOCKERHUB_PAT }}
+          _REPO: ${{ secrets.DOCKERHUB_REPO }}
+        run: |
+          [ -n "$_UN" ] || { echo "::error::Missing DOCKERHUB_UN"; exit 1; }
+          [ -n "$_PAT" ] || { echo "::error::Missing DOCKERHUB_PAT"; exit 1; }
+          [ -n "$_REPO" ] || { echo "::error::Missing DOCKERHUB_REPO"; exit 1; }
+
+          case "$_REPO" in
+            */*) ;;
+            *) echo "::error::DOCKERHUB_REPO must include namespace/repository"; exit 1 ;;
+          esac
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -36,18 +58,15 @@ jobs:
       - name: Derive tags
         id: tags
         run: |
-          # Sanitize branch to a valid Docker tag: lowercase and replace disallowed chars with '-'
-          RAW_BRANCH="${GITHUB_REF_NAME}"
-          BRANCH_TAG=$(echo "$RAW_BRANCH" | tr '[:upper:]' '[:lower:]' | sed -E 's#[^a-z0-9_.-]#-#g')
           SHORT_SHA=$(echo "${GITHUB_SHA}" | cut -c1-7)
-          echo "branch=${BRANCH_TAG}" >> "$GITHUB_OUTPUT"
+          echo "branch=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
           echo "sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
 
       - name: Docker meta
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ env.DOCKERHUB_REPO }}
+          images: ${{ secrets.DOCKERHUB_REPO }}
           tags: |
             type=raw,value=${{ steps.tags.outputs.branch }}
             type=raw,value=sha-${{ steps.tags.outputs.sha }}
@@ -62,12 +81,9 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 
-          # GitHub Actions cache for Docker/BuildKit
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-          # Next.js evaluates Firebase during `next build`,
-          # so these values must be available inside the Docker build.
           build-args: |
             NEXT_PUBLIC_FIREBASE_API_KEY=${{ secrets.NEXT_PUBLIC_FIREBASE_API_KEY }}
             NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=${{ secrets.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }}
@@ -77,7 +93,10 @@ jobs:
             NEXT_PUBLIC_FIREBASE_APP_ID=${{ secrets.NEXT_PUBLIC_FIREBASE_APP_ID }}
 
       - name: Summary
+        env:
+          BRANCH_TAG: ${{ steps.tags.outputs.branch }}
+          SHORT_SHA: ${{ steps.tags.outputs.sha }}
         run: |
-          echo "Pushed: ${{ env.DOCKERHUB_REPO }}"
-          echo "Tags:"
-          echo "${{ steps.meta.outputs.tags }}"
+          echo "Image published successfully"
+          echo "Branch tag: $BRANCH_TAG"
+          echo "Commit tag: sha-$SHORT_SHA"
