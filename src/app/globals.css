@@ -808,6 +808,28 @@ body { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-s
 }
 
 @media (max-width: 640px) {
+  .enterprise-footer {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    text-align: left;
+  }
+
+  .footer-tagline {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    font-weight: 400;
+  }
+
+  .footer-tagline > span {
+    display: block;
+  }
+
+  .footer-tagline > .footer-separator {
+    display: none;
+  }
   .vv-top100-page { padding-top: 11px; }
   .vv-top100-breadcrumb { margin-bottom: 8px; }
 

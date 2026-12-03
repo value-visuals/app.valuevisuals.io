@@ -68,7 +68,6 @@ export default function AppNavigation() {
     <header className="enterprise-header" ref={headerRef}>
       <div className="enterprise-header-inner">
         <Link href="/" className="enterprise-brand" aria-label="Value Visuals home" onClick={closeMenu}>
-          <span className="enterprise-brandmark"><span className="brandmark-bars"><i/><i/><i/><i/></span></span>
           <span className="enterprise-wordmark">value<span>visuals</span><b>.</b></span>
         </Link>
 
