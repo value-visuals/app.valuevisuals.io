@@ -15,7 +15,15 @@ export default function DashboardPage() {
       </div></div>
       <PortfolioWorkspaceOverview/>
       <section aria-label="Your tracked markets"><MarketList/></section>
-      <section className="enterprise-workspace-section" aria-labelledby="compare-title"><h2 id="compare-title">Compare assets</h2><p>Compare Bitcoin, Ethereum and Monero across market ranges.</p><CryptoComparisonChart initialBase="bitcoin" initialQuote="ethereum"/></section>
+      <section aria-labelledby="compare-title">
+        <div className="enterprise-section-heading">
+          <div>
+            <h2 id="compare-title">Compare assets</h2>
+            <p>Compare Bitcoin, Ethereum and Monero across market ranges.</p>
+          </div>
+        </div>
+        <CryptoComparisonChart initialBase="bitcoin" initialQuote="ethereum"/>
+      </section>
       <PolymarketAssessment/>
       <MarketCapRanking compact/>
     </div>
