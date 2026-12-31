@@ -68,14 +68,33 @@ export default function MarketOverview() {
   useEffect(() => {
     const syncHash = () => {
       const hash = decodeURIComponent(window.location.hash.slice(1)).toLowerCase();
+
       if (hash === "crypto") setCategory("Crypto");
       else if (hash === "metals") setCategory("Metals");
       else if (hash === "markets") setCategory("All assets");
-      else if (ASSETS.some(a => a.id === hash)) { setSelectedId(hash as MarketAssetId); setCategory("All assets"); }
+      else if (ASSETS.some(a => a.id === hash)) {
+        setSelectedId(hash as MarketAssetId);
+        setCategory("All assets");
+      }
     };
+
+    const syncCategory = (event: Event) => {
+      const nextCategory = (event as CustomEvent<unknown>).detail;
+
+      if (nextCategory === "Crypto" || nextCategory === "Metals") {
+        setCategory(nextCategory);
+      }
+    };
+
     syncHash();
+
     window.addEventListener("hashchange", syncHash);
-    return () => window.removeEventListener("hashchange", syncHash);
+    window.addEventListener("vv:market-category", syncCategory);
+
+    return () => {
+      window.removeEventListener("hashchange", syncHash);
+      window.removeEventListener("vv:market-category", syncCategory);
+    };
   }, []);
 
   return <main className="enterprise-main enterprise-home" id="overview">
