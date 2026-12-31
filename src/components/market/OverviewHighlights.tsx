@@ -47,7 +47,7 @@ function CapTile({ currency, assets }: { currency: MarketQuoteCurrency; assets: 
         <Area dataKey="value" type="monotone" stroke={positive ? "#667a90" : "#ed6c77"} strokeWidth={2.5} fill={`url(#${grad})`} dot={false} activeDot={{ r: 4 }} isAnimationActive={false}/>
       </AreaChart></ResponsiveContainer> : <div className="chart-status" role="status">{isLoading ? "Loading historic market cap…" : error ? "Market-cap history temporarily unavailable" : "No matched history for this range"}</div>}
     </div>
-    <div className="panel-bottom"><span>Historical market caps · {data?.source ?? "Value Visuals API"}</span><span>{data?.stale ? "Cached history" : data?.fxEstimate ? "Estimated FX conversion · metals excluded" : "3 crypto assets · metals excluded"}</span></div>
+    <div className="panel-bottom"><span>{data?.source ?? "Value Visuals API"}</span><span>{data?.stale ? "Cached history" : data?.fxEstimate ? "Estimated FX conversion · metals excluded" : "3 crypto assets · metals excluded"}</span></div>
   </section>;
 }
 
