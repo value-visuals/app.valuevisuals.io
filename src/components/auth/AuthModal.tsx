@@ -1,14 +1,49 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type SubmitEvent, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type SubmitEvent,
+  type ReactNode,
+} from "react";
+
 import { useRouter } from "next/navigation";
-import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, UserRound, X } from "lucide-react";
-import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword } from "firebase/auth";
+
+import {
+  ArrowRight,
+  Eye,
+  EyeOff,
+  LockKeyhole,
+  Mail,
+  UserRound,
+  X,
+} from "lucide-react";
+
+import {
+  createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+} from "firebase/auth";
+
 import { auth } from "@/lib/firebase";
-import { initializeSignupProfile, type PendingSignup } from "@/lib/auth/initializeSignupProfile";
+
+import {
+  initializeSignupProfile,
+  type PendingSignup,
+} from "@/lib/auth/initializeSignupProfile";
+
 import { authErrorMessage } from "@/lib/auth/authErrorMessage";
 import Turnstile from "@/components/auth/Turnstile";
-import { isValidAuthEmail } from "@/lib/auth/formValidation";
+
+import {
+  isValidAuthEmail,
+  verifySignin,
+  AuthValidationError,
+} from "@/lib/auth/formValidation";
 
 type AuthMode = "signin" | "signup";
 
@@ -221,7 +256,7 @@ function AuthForm({
 
   const [pendingSignup, setPendingSignup] =
     useState<PendingSignup | null>(null);
-  
+
   const registering = mode === "signup";
 
   const [turnstileToken, setTurnstileToken] = useState("");
@@ -288,7 +323,7 @@ function AuthForm({
       return;
     }
 
-    if (registering && !turnstileToken) {
+    if (!turnstileToken) {
       setError("Complete human verification first.");
       return;
     }
@@ -299,6 +334,8 @@ function AuthForm({
 
     try {
       if (!registering) {
+        await verifySignin(email, turnstileToken);
+
         const result = await signInWithEmailAndPassword(
           auth,
           email.trim(),
@@ -330,9 +367,13 @@ function AuthForm({
       onSuccess();
       router.refresh();
     } catch (cause) {
-      setError(authErrorMessage(cause, mode));
+      setError(
+        cause instanceof AuthValidationError
+          ? cause.message
+          : authErrorMessage(cause, mode)
+      );
     } finally {
-      if (registering) refreshChallenge();
+      refreshChallenge();
       setLoading(false);
     }
   }
@@ -345,19 +386,35 @@ function AuthForm({
       return;
     }
 
+    if (!turnstileToken) {
+      setError("Complete human verification first.");
+      return;
+    }
+
     setError("");
     setNotice("");
     setLoading(true);
 
     try {
-      await sendPasswordResetEmail(auth, email.trim());
-    } catch {
-      // Do not reveal which addresses are registered.
-    } finally {
+      await verifySignin(email, turnstileToken);
+
+      try {
+        await sendPasswordResetEmail(auth, email.trim());
+      } catch {
+        // Do not reveal whether the address is registered.
+      }
+
       setNotice(
         "If that address is registered, a password reset email has been sent."
       );
-
+    } catch (cause) {
+      setError(
+        cause instanceof AuthValidationError
+          ? cause.message
+          : "Human verification failed."
+      );
+    } finally {
+      refreshChallenge();
       setLoading(false);
     }
   }
@@ -404,6 +461,7 @@ function AuthForm({
 
           <Turnstile
             key={challengeVersion}
+            action="signup"
             onTokenChange={setTurnstileToken}
           />
 
@@ -479,7 +537,9 @@ function AuthForm({
                   setPassword(event.target.value)
                 }
                 autoComplete={
-                  registering ? "new-password" : "current-password"
+                  registering
+                    ? "new-password"
+                    : "current-password"
                 }
                 placeholder={
                   registering
@@ -553,23 +613,22 @@ function AuthForm({
               <button
                 type="button"
                 onClick={() => void resetPassword()}
-                disabled={loading}
+                disabled={loading || !turnstileToken}
               >
                 Forgot password?
               </button>
             </div>
           )}
 
-          {registering && (
-            <Turnstile
-              key={challengeVersion}
-              onTokenChange={setTurnstileToken}
-            />
-          )}
+          <Turnstile
+            key={challengeVersion}
+            action={mode}
+            onTokenChange={setTurnstileToken}
+          />
 
           <button
             className="btn-primary vv-auth-submit"
-            disabled={loading || (registering && !turnstileToken)}
+            disabled={loading || !turnstileToken}
             type="submit"
           >
             {loading
