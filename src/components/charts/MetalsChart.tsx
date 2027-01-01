@@ -1,23 +1,14 @@
 "use client";
-import { authenticatedFetch } from "@/lib/auth/authenticatedFetch";
-// src/components/charts/MetalsChart.tsx
-
-
 
 import React from "react";
 import useSWR from "swr";
+import { CHART_REFRESH_MS, formatChartAxis } from "@/lib/market/chartTime";
+import { authenticatedFetch } from "@/lib/auth/authenticatedFetch";
 import { useCurrency } from "@/components/Currency";
-import {
-  filterChartPointsByWindow,
-  parseChartTimestamp,
-} from "@/lib/market/chartWindow";
+import { filterChartPointsByWindow, parseChartTimestamp } from "@/lib/market/chartWindow";
 import HistoryChart from "./HistoryChart";
 import AssetMark from "@/components/market/AssetMark";
 import AssetPriceTooltip from "./AssetPriceTooltip";
-
-/* -------------------------------------------------------------------------- */
-/* Types                                                                      */
-/* -------------------------------------------------------------------------- */
 
 type Metal = "gold" | "silver" | "platinum" | "palladium";
 
@@ -25,10 +16,6 @@ type ChartPoint = {
   t: number;
   price: number;
 };
-
-/* -------------------------------------------------------------------------- */
-/* Metadata                                                                   */
-/* -------------------------------------------------------------------------- */
 
 const METAL_META: Record<
   Metal,
@@ -39,10 +26,6 @@ const METAL_META: Record<
   platinum: { name: "Platinum", color: "#E5E4E2", symbol: "XPT" },
   palladium: { name: "Palladium", color: "#B0C4DE", symbol: "XPD" },
 };
-
-/* -------------------------------------------------------------------------- */
-/* Ranges                                                                     */
-/* -------------------------------------------------------------------------- */
 
 const RANGES = [
   { label: "1D", value: "1d", days: 1 },
@@ -56,10 +39,6 @@ const RANGES = [
   { label: "6M", value: "180d", days: 180 },
   { label: "1Y", value: "365d", days: 365 },
 ];
-
-/* -------------------------------------------------------------------------- */
-/* Data helpers                                                               */
-/* -------------------------------------------------------------------------- */
 
 function toChartData(payload: any): ChartPoint[] {
   const source = Array.isArray(payload?.points)
@@ -102,15 +81,13 @@ function toChartData(payload: any): ChartPoint[] {
     .filter((point): point is ChartPoint => point !== null);
 
   out.sort((a, b) => a.t - b.t);
+
   return out;
 }
 
-/* -------------------------------------------------------------------------- */
-/* Formatting                                                                 */
-/* -------------------------------------------------------------------------- */
-
 function formatMoney(n: number, currency: string) {
   const value = Number(n);
+
   if (!Number.isFinite(value)) return "";
 
   return new Intl.NumberFormat(undefined, {
@@ -123,6 +100,7 @@ function formatMoney(n: number, currency: string) {
 
 function formatFullMoney(n: number, currency: string) {
   const value = Number(n);
+
   if (!Number.isFinite(value)) return "";
 
   return new Intl.NumberFormat(undefined, {
@@ -134,33 +112,12 @@ function formatFullMoney(n: number, currency: string) {
 }
 
 function formatXAxis(ts: number, totalDays: number) {
-  const date = new Date(ts);
-  if (!Number.isFinite(date.getTime())) return "";
-
-  if (totalDays <= 1) {
-    return date.toLocaleTimeString(undefined, {
-      hour: "numeric",
-      minute: "2-digit",
-    });
-  }
-
-  if (totalDays <= 3) {
-    return date.toLocaleString(undefined, {
-      month: "short",
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-    });
-  }
-
-  return date.toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-  });
+  return formatChartAxis(ts, totalDays);
 }
 
 function formatPercent(value: number) {
   if (!Number.isFinite(value)) return "0.00%";
+
   return `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
 }
 
@@ -175,14 +132,15 @@ function getChange(data: ChartPoint[]) {
   }
 
   const change = last - first;
+
   return { change, percent: (change / first) * 100 };
 }
 
-/* -------------------------------------------------------------------------- */
-/* X-axis ticks                                                               */
-/* -------------------------------------------------------------------------- */
-
-function generateLocalTimeTicks(min: number, max: number, hours: number): number[] {
+function generateLocalTimeTicks(
+  min: number,
+  max: number,
+  hours: number
+): number[] {
   const ticks: number[] = [];
   const start = new Date(min);
 
@@ -200,9 +158,11 @@ function generateLocalTimeTicks(min: number, max: number, hours: number): number
     if (cursor >= min) ticks.push(cursor);
 
     const nextDate = new Date(cursor);
+
     nextDate.setHours(nextDate.getHours() + hours);
 
     const next = nextDate.getTime();
+
     if (next <= cursor) break;
 
     cursor = next;
@@ -231,9 +191,11 @@ function generateLocalDayTicks(
     if (cursor >= min) ticks.push(cursor);
 
     const nextDate = new Date(cursor);
+
     nextDate.setDate(nextDate.getDate() + everyDays);
 
     const next = nextDate.getTime();
+
     if (next <= cursor) break;
 
     cursor = next;
@@ -259,9 +221,11 @@ function generateLocalMonthTicks(min: number, max: number): number[] {
     if (cursor >= min) ticks.push(cursor);
 
     const nextDate = new Date(cursor);
+
     nextDate.setMonth(nextDate.getMonth() + 1);
 
     const next = nextDate.getTime();
+
     if (next <= cursor) break;
 
     cursor = next;
@@ -289,10 +253,6 @@ function getXAxisTicks(points: ChartPoint[], totalDays: number): number[] {
   return generateLocalMonthTicks(min, max);
 }
 
-/* -------------------------------------------------------------------------- */
-/* Component                                                                  */
-/* -------------------------------------------------------------------------- */
-
 export default function MetalsChart({
   metal,
   className = "",
@@ -309,19 +269,11 @@ export default function MetalsChart({
   const selected = RANGES.find((item) => item.value === range) ?? RANGES[0];
   const { currency } = useCurrency();
 
-  /* ------------------------------------------------------------------------ */
-  /* Currency                                                                  */
-  /* ------------------------------------------------------------------------ */
-
   const normalizedCurrency = ["USD", "EUR", "GBP"].includes(
     String(currency).toUpperCase()
   )
     ? String(currency).toUpperCase()
     : "USD";
-
-  /* ------------------------------------------------------------------------ */
-  /* API URL                                                                   */
-  /* ------------------------------------------------------------------------ */
 
   const url =
     `/api/metals/chart` +
@@ -331,38 +283,31 @@ export default function MetalsChart({
     `&days=${selected.days}` +
     `&currency=${encodeURIComponent(normalizedCurrency)}`;
 
-  /* ------------------------------------------------------------------------ */
-  /* SWR                                                                       */
-  /* ------------------------------------------------------------------------ */
-
   const { data, isLoading, isValidating, error } = useSWR<any>(
     url,
     async (requestUrl) => {
       const response = await authenticatedFetch(requestUrl, {
         cache: "no-store",
-        
       });
 
       if (!response.ok) {
         const body = await response.json().catch(() => null);
+
         throw new Error(body?.error || `Request failed: ${response.status}`);
       }
 
       return response.json();
     },
     {
-      refreshInterval: 60_000,
+      refreshInterval: CHART_REFRESH_MS,
       revalidateOnFocus: false,
       onSuccess: () => {
         setJustUpdated(true);
+
         window.setTimeout(() => setJustUpdated(false), 1500);
       },
     }
   );
-
-  /* ------------------------------------------------------------------------ */
-  /* Chart data                                                                */
-  /* ------------------------------------------------------------------------ */
 
   const rawChartData = React.useMemo(() => toChartData(data), [data]);
 
@@ -371,22 +316,24 @@ export default function MetalsChart({
     [rawChartData, range]
   );
 
-  /* ------------------------------------------------------------------------ */
-  /* Derived values                                                            */
-  /* ------------------------------------------------------------------------ */
+  const latestPrice =
+    chartData.length > 0 ? chartData[chartData.length - 1].price : null;
 
-  const latestPrice = chartData.length > 0 ? chartData[chartData.length - 1].price : null;
   const { change, percent } = getChange(chartData);
   const isPositive = percent >= 0;
   const firstPrice = chartData.length ? chartData[0].price : null;
+
   const rangeExtremes = React.useMemo(() => {
     if (!chartData.length) return null;
+
     let low = Infinity;
     let high = -Infinity;
+
     for (const { price } of chartData) {
       low = Math.min(low, price);
       high = Math.max(high, price);
     }
+
     return { low, high };
   }, [chartData]);
 
@@ -395,30 +342,67 @@ export default function MetalsChart({
     [chartData, selected.days]
   );
 
-  /* ------------------------------------------------------------------------ */
-  /* Render                                                                    */
-  /* ------------------------------------------------------------------------ */
-
   return (
     <HistoryChart
       className={className}
-      identity={metal === "gold" || metal === "silver" ? <AssetMark asset={metal} size={36} /> : <span className="market-asset-icon" style={{ width: 36, height: 36 }}>{meta.symbol}</span>}
+      identity={
+        metal === "gold" || metal === "silver" ? (
+          <AssetMark asset={metal} size={36} />
+        ) : (
+          <span
+            className="market-asset-icon"
+            style={{ width: 36, height: 36 }}
+          >
+            {meta.symbol}
+          </span>
+        )
+      }
       title={`${meta.name} price history`}
       subtitle={`${meta.symbol} / ${normalizedCurrency} · Per troy ounce`}
       priceLabel="RANGE CLOSE"
-      price={latestPrice === null ? "—" : formatFullMoney(latestPrice, normalizedCurrency)}
-      change={chartData.length > 1 ? `${isPositive ? "+" : ""}${formatFullMoney(change, normalizedCurrency)}` : null}
-      changePercent={chartData.length > 1 ? formatPercent(percent) : null}
+      price={
+        latestPrice === null
+          ? "—"
+          : formatFullMoney(latestPrice, normalizedCurrency)
+      }
+      change={
+        chartData.length > 1
+          ? `${isPositive ? "+" : ""}${formatFullMoney(change, normalizedCurrency)}`
+          : null
+      }
+      changePercent={
+        chartData.length > 1 ? formatPercent(percent) : null
+      }
       positive={isPositive}
-      ranges={RANGES} range={range} onRangeChange={setRange}
-      displayMode={displayMode} onDisplayModeChange={setDisplayMode}
-      points={chartData} ticks={xAxisTicks}
-      formatTime={value => formatXAxis(value, selected.days)}
-      formatAxis={value => formatMoney(value, normalizedCurrency)}
-      tooltip={<AssetPriceTooltip currency={normalizedCurrency} startingPrice={firstPrice} />}
-      low={rangeExtremes ? formatFullMoney(rangeExtremes.low, normalizedCurrency) : null}
-      high={rangeExtremes ? formatFullMoney(rangeExtremes.high, normalizedCurrency) : null}
-      loading={isLoading} refreshing={isValidating} updated={justUpdated} error={Boolean(error)}
+      ranges={RANGES}
+      range={range}
+      onRangeChange={setRange}
+      displayMode={displayMode}
+      onDisplayModeChange={setDisplayMode}
+      points={chartData}
+      ticks={xAxisTicks}
+      formatTime={(value) => formatXAxis(value, selected.days)}
+      formatAxis={(value) => formatMoney(value, normalizedCurrency)}
+      tooltip={
+        <AssetPriceTooltip
+          currency={normalizedCurrency}
+          startingPrice={firstPrice}
+        />
+      }
+      low={
+        rangeExtremes
+          ? formatFullMoney(rangeExtremes.low, normalizedCurrency)
+          : null
+      }
+      high={
+        rangeExtremes
+          ? formatFullMoney(rangeExtremes.high, normalizedCurrency)
+          : null
+      }
+      loading={isLoading}
+      refreshing={isValidating}
+      updated={justUpdated}
+      error={Boolean(error)}
       errorMessage="Unable to load chart data."
     />
   );

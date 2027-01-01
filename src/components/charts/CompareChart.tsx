@@ -4,15 +4,12 @@ import React from "react";
 import useSWR from "swr";
 import { clientApiUrl } from "@/lib/clientApiUrl";
 import { useAuth } from "@/components/auth/AuthProvider";
-
+import { CHART_REFRESH_MS, formatChartAxis, formatChartTimestamp, parseChartTimestamp } from "@/lib/market/chartTime";
 import HistoryChart from "./HistoryChart";
 import styles from "./HistoryChart.module.css";
 import AssetMark from "@/components/market/AssetMark";
 
-type Coin =
-  | "bitcoin"
-  | "ethereum"
-  | "monero";
+type Coin = "bitcoin" | "ethereum" | "monero";
 
 type ChartPoint = {
   t: number;
@@ -33,14 +30,12 @@ const COIN_META: Record<Coin, CoinMeta> = {
     logo: "/bitcoin.svg",
     symbol: "BTC",
   },
-
   ethereum: {
     name: "Ethereum",
     color: "#627EEA",
     logo: "/ethereum.png",
     symbol: "ETH",
   },
-
   monero: {
     name: "Monero",
     color: "#FF6600",
@@ -110,10 +105,7 @@ function formatPercent(value: number) {
 
 function getChange(data: ChartPoint[]) {
   if (data.length < 2) {
-    return {
-      change: 0,
-      percent: 0,
-    };
+    return { change: 0, percent: 0 };
   }
 
   const first = data[0].price;
@@ -124,51 +116,17 @@ function getChange(data: ChartPoint[]) {
     !Number.isFinite(last) ||
     first === 0
   ) {
-    return {
-      change: 0,
-      percent: 0,
-    };
+    return { change: 0, percent: 0 };
   }
 
   const change = last - first;
   const percent = (change / first) * 100;
 
-  return {
-    change,
-    percent,
-  };
+  return { change, percent };
 }
 
-function formatXAxis(
-  ts: number,
-  totalDays: number
-) {
-  const d = new Date(ts);
-
-  if (!Number.isFinite(d.getTime())) {
-    return "";
-  }
-
-  if (totalDays <= 1) {
-    return d.toLocaleTimeString(undefined, {
-      hour: "numeric",
-      minute: "2-digit",
-    });
-  }
-
-  if (totalDays <= 3) {
-    return d.toLocaleString(undefined, {
-      month: "short",
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-    });
-  }
-
-  return d.toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-  });
+function formatXAxis(ts: number, totalDays: number) {
+  return formatChartAxis(ts, totalDays);
 }
 
 function generateLocalTimeTicks(
@@ -177,18 +135,14 @@ function generateLocalTimeTicks(
   hours: number
 ): number[] {
   const ticks: number[] = [];
-
   const start = new Date(min);
 
   start.setMinutes(0, 0, 0);
 
-  const remainder =
-    start.getHours() % hours;
+  const remainder = start.getHours() % hours;
 
   if (remainder !== 0) {
-    start.setHours(
-      start.getHours() + (hours - remainder)
-    );
+    start.setHours(start.getHours() + (hours - remainder));
   }
 
   let cursor = start.getTime();
@@ -199,10 +153,7 @@ function generateLocalTimeTicks(
     }
 
     const nextDate = new Date(cursor);
-
-    nextDate.setHours(
-      nextDate.getHours() + hours
-    );
+    nextDate.setHours(nextDate.getHours() + hours);
 
     const next = nextDate.getTime();
 
@@ -222,15 +173,12 @@ function generateLocalDayTicks(
   everyDays: number
 ): number[] {
   const ticks: number[] = [];
-
   const start = new Date(min);
 
   start.setHours(0, 0, 0, 0);
 
   while (start.getTime() < min) {
-    start.setDate(
-      start.getDate() + everyDays
-    );
+    start.setDate(start.getDate() + everyDays);
   }
 
   let cursor = start.getTime();
@@ -241,10 +189,7 @@ function generateLocalDayTicks(
     }
 
     const nextDate = new Date(cursor);
-
-    nextDate.setDate(
-      nextDate.getDate() + everyDays
-    );
+    nextDate.setDate(nextDate.getDate() + everyDays);
 
     const next = nextDate.getTime();
 
@@ -263,16 +208,13 @@ function generateLocalMonthTicks(
   max: number
 ): number[] {
   const ticks: number[] = [];
-
   const start = new Date(min);
 
   start.setDate(1);
   start.setHours(0, 0, 0, 0);
 
   if (start.getTime() < min) {
-    start.setMonth(
-      start.getMonth() + 1
-    );
+    start.setMonth(start.getMonth() + 1);
   }
 
   let cursor = start.getTime();
@@ -283,10 +225,7 @@ function generateLocalMonthTicks(
     }
 
     const nextDate = new Date(cursor);
-
-    nextDate.setMonth(
-      nextDate.getMonth() + 1
-    );
+    nextDate.setMonth(nextDate.getMonth() + 1);
 
     const next = nextDate.getTime();
 
@@ -320,49 +259,26 @@ function getXAxisTicks(
   }
 
   if (totalDays <= 1) {
-    return generateLocalTimeTicks(
-      min,
-      max,
-      4
-    );
+    return generateLocalTimeTicks(min, max, 4);
   }
 
   if (totalDays <= 3) {
-    return generateLocalTimeTicks(
-      min,
-      max,
-      6
-    );
+    return generateLocalTimeTicks(min, max, 6);
   }
 
   if (totalDays <= 14) {
-    return generateLocalDayTicks(
-      min,
-      max,
-      2
-    );
+    return generateLocalDayTicks(min, max, 2);
   }
 
   if (totalDays <= 90) {
-    return generateLocalDayTicks(
-      min,
-      max,
-      7
-    );
+    return generateLocalDayTicks(min, max, 7);
   }
 
   if (totalDays <= 180) {
-    return generateLocalDayTicks(
-      min,
-      max,
-      14
-    );
+    return generateLocalDayTicks(min, max, 14);
   }
 
-  return generateLocalMonthTicks(
-    min,
-    max
-  );
+  return generateLocalMonthTicks(min, max);
 }
 
 function formatPairValue(value: number, quote: Coin) {
@@ -373,11 +289,13 @@ function formatSignedPairValue(value: number, quote: Coin) {
   return `${value >= 0 ? "+" : "−"}${formatPairValue(Math.abs(value), quote)}`;
 }
 
-// Both chart series represent the same ratio. Show only one readout.
 type RatioEntry = {
   dataKey?: string | number;
   value?: number | string | null;
-  payload?: { t?: number | string; price?: number | string };
+  payload?: {
+    t?: number | string;
+    price?: number | string;
+  };
 };
 
 function ComparisonTooltip({
@@ -397,34 +315,56 @@ function ComparisonTooltip({
 }) {
   if (!active || !payload?.length) return null;
 
-  const point = payload.find((entry) => entry.dataKey === "price") ?? payload[0];
+  const point =
+    payload.find(entry => entry.dataKey === "price") ?? payload[0];
+
   const price = Number(point?.payload?.price ?? point?.value);
   const timestamp = Number(point?.payload?.t ?? label);
-  if (!Number.isFinite(price) || !Number.isFinite(timestamp)) return null;
 
-  const date = new Date(timestamp);
-  const baseline = startingPrice !== null && Number.isFinite(startingPrice) && startingPrice > 0
-    ? startingPrice
-    : null;
-  const difference = baseline === null ? null : price - baseline;
-  const changePercent = baseline === null ? null : ((price - baseline) / baseline) * 100;
+  if (!Number.isFinite(price) || !Number.isFinite(timestamp)) {
+    return null;
+  }
+
+  const baseline =
+    startingPrice !== null &&
+    Number.isFinite(startingPrice) &&
+    startingPrice > 0
+      ? startingPrice
+      : null;
+
+  const difference =
+    baseline === null ? null : price - baseline;
+
+  const changePercent =
+    baseline === null ? null : ((price - baseline) / baseline) * 100;
 
   return (
     <div className={styles.tooltip} role="status">
       <div className="text-[11px] font-medium text-muted-foreground">
-        {date.toLocaleString(undefined, {
-          month: "short", day: "numeric", year: "numeric",
-          hour: "numeric", minute: "2-digit",
-        })}
+        {formatChartTimestamp(timestamp)}
       </div>
+
       <div className="mt-2 flex items-baseline justify-between gap-2">
-        <span className="text-[11px] text-muted-foreground">{COIN_META[base].symbol}/{COIN_META[quote].symbol}</span>
-        <strong className="text-sm font-bold tabular-nums text-right break-words">{formatPairValue(price, quote)}</strong>
+        <span className="text-[11px] text-muted-foreground">
+          {COIN_META[base].symbol}/{COIN_META[quote].symbol}
+        </span>
+
+        <strong className="text-sm font-bold tabular-nums text-right break-words">
+          {formatPairValue(price, quote)}
+        </strong>
       </div>
+
       {difference !== null && changePercent !== null && (
         <div className="mt-2 flex items-start justify-between gap-2 border-t border-border/60 pt-2">
-          <span className="text-[11px] leading-4 text-muted-foreground">Since range start</span>
-          <div className={`text-right text-[11px] font-semibold tabular-nums ${difference < 0 ? "negative" : "positive"}`}>
+          <span className="text-[11px] leading-4 text-muted-foreground">
+            Since range start
+          </span>
+
+          <div
+            className={`text-right text-[11px] font-semibold tabular-nums ${
+              difference < 0 ? "negative" : "positive"
+            }`}
+          >
             <div>{formatSignedPairValue(difference, quote)}</div>
             <div>{formatPercent(changePercent)}</div>
           </div>
@@ -444,41 +384,28 @@ export default function CryptoComparisonChart({
   className?: string;
 }) {
   const { user } = useAuth();
-  const [base, setBase] =
-    React.useState<Coin>(
-      initialBase
-    );
 
-  const [quote, setQuote] =
-    React.useState<Coin>(
-      initialQuote
-    );
+  const [base, setBase] = React.useState<Coin>(initialBase);
+  const [quote, setQuote] = React.useState<Coin>(initialQuote);
+  const [range, setRange] = React.useState("3");
 
-  const [range, setRange] =
-    React.useState("3");
+  const [displayMode, setDisplayMode] =
+    React.useState<"area" | "line">("area");
 
-  const [displayMode, setDisplayMode] = React.useState<"area" | "line">("area");
   const [justUpdated, setJustUpdated] = React.useState(false);
   const updateTimer = React.useRef<number | null>(null);
 
   React.useEffect(() => () => {
-    if (updateTimer.current !== null) window.clearTimeout(updateTimer.current);
+    if (updateTimer.current !== null) {
+      window.clearTimeout(updateTimer.current);
+    }
   }, []);
 
-  const selected =
-    RANGES.find(
-      (r) => r.value === range
-    ) ?? RANGES[0];
+  const selected = RANGES.find(r => r.value === range) ?? RANGES[0];
+  const [isSwapping, setIsSwapping] = React.useState(false);
 
-  const [isSwapping, setIsSwapping] =
-    React.useState(false);
-
-  const baseMeta =
-    COIN_META[base];
-
-  const quoteMeta =
-    COIN_META[quote];
-
+  const baseMeta = COIN_META[base];
+  const quoteMeta = COIN_META[quote];
 
   const url =
     `/api/crypto/compare` +
@@ -486,86 +413,87 @@ export default function CryptoComparisonChart({
     `&quote=${quote}` +
     `&days=${selected.value}`;
 
-  const { data, error, isLoading, isValidating } =
-    useSWR<any>(
-      user ? [url, user.uid] : null,
-      ([path]: [string, string]) =>
-        fetch(clientApiUrl(path)).then((r) => {
-          if (!r.ok) throw new Error("Market comparison unavailable");
-          return r.json();
-        }),
-      {
-        refreshInterval: 60_000,
-        dedupingInterval: 40_000,
-        revalidateOnFocus: false,
-        // Avoid showing a previous pair or range under newly selected controls.
-        keepPreviousData: false,
-        onSuccess: () => {
-          setJustUpdated(true);
-          if (updateTimer.current !== null) window.clearTimeout(updateTimer.current);
-          updateTimer.current = window.setTimeout(() => setJustUpdated(false), 1500);
-        },
-      }
-    );
+  const { data, error, isLoading, isValidating } = useSWR<any>(
+    user ? [url, user.uid] : null,
+    ([path]: [string, string]) =>
+      fetch(clientApiUrl(path), {
+        cache: "no-store",
+      }).then(r => {
+        if (!r.ok) {
+          throw new Error("Market comparison unavailable");
+        }
 
-  const chartData = React.useMemo<ChartPoint[]>(() =>
-    Array.isArray(data?.prices)
-      ? data.prices
-          .map((p: any) => ({
-            t: Number(p.t),
-            price: Number(p.price),
-          }))
-          .filter(
-            (p: ChartPoint) =>
-              Number.isFinite(p.t) &&
-              Number.isFinite(p.price) &&
-              p.price > 0
-          )
-          .sort(
-            (a: ChartPoint, b: ChartPoint) =>
-              a.t - b.t
-          )
-      : [], [data]);
+        return r.json();
+      }),
+    {
+      refreshInterval: CHART_REFRESH_MS,
+      dedupingInterval: 40_000,
+      revalidateOnFocus: false,
+      keepPreviousData: false,
+
+      onSuccess: () => {
+        setJustUpdated(true);
+
+        if (updateTimer.current !== null) {
+          window.clearTimeout(updateTimer.current);
+        }
+
+        updateTimer.current = window.setTimeout(
+          () => setJustUpdated(false),
+          1500
+        );
+      },
+    }
+  );
+
+  const chartData = React.useMemo<ChartPoint[]>(
+    () =>
+      Array.isArray(data?.prices)
+        ? data.prices
+            .map((p: any) => ({
+              t: parseChartTimestamp(p.t),
+              price: Number(p.price),
+            }))
+            .filter(
+              (p: ChartPoint) =>
+                Number.isFinite(p.t) &&
+                Number.isFinite(p.price) &&
+                p.price > 0
+            )
+            .sort((a: ChartPoint, b: ChartPoint) => a.t - b.t)
+        : [],
+    [data]
+  );
 
   const latestPrice =
     chartData.length > 0
-      ? chartData[
-          chartData.length - 1
-        ].price
+      ? chartData[chartData.length - 1].price
       : null;
 
-  const {
-    change,
-    percent,
-  } = getChange(chartData);
+  const { change, percent } = getChange(chartData);
+  const isPositive = percent >= 0;
 
-  const isPositive =
-    percent >= 0;
+  const firstPrice =
+    chartData.length ? chartData[0].price : null;
 
-  const firstPrice = chartData.length ? chartData[0].price : null;
   const rangeExtremes = React.useMemo(() => {
     if (!chartData.length) return null;
+
     let low = Infinity;
     let high = -Infinity;
+
     for (const { price } of chartData) {
       low = Math.min(low, price);
       high = Math.max(high, price);
     }
+
     return { low, high };
   }, [chartData]);
 
-  const xAxisTicks =
-    React.useMemo(
-      () =>
-        getXAxisTicks(
-          chartData,
-          selected.days
-        ),
-      [
-        chartData,
-        selected.days,
-      ]
-    );
+  const xAxisTicks = React.useMemo(
+    () => getXAxisTicks(chartData, selected.days),
+    [chartData, selected.days]
+  );
 
   const swapPair = () => {
     if (isSwapping) {
@@ -573,7 +501,6 @@ export default function CryptoComparisonChart({
     }
 
     setIsSwapping(true);
-
     setBase(quote);
     setQuote(base);
 
@@ -585,7 +512,12 @@ export default function CryptoComparisonChart({
   return (
     <HistoryChart
       className={className}
-      identity={<div className={styles.pairMarks}><AssetMark asset={base} size={34} /><AssetMark asset={quote} size={30} /></div>}
+      identity={
+        <div className={styles.pairMarks}>
+          <AssetMark asset={base} size={34} />
+          <AssetMark asset={quote} size={30} />
+        </div>
+      }
       title={`${baseMeta.symbol} / ${quoteMeta.symbol}`}
       subtitle={`${baseMeta.name} priced in ${quoteMeta.name}`}
       priceLabel="RANGE CLOSE / RATIO"
@@ -593,29 +525,83 @@ export default function CryptoComparisonChart({
       change={chartData.length > 1 ? formatSignedPairValue(change, quote) : null}
       changePercent={chartData.length > 1 ? formatPercent(percent) : null}
       positive={isPositive}
-      ranges={RANGES} range={range} onRangeChange={setRange}
-      displayMode={displayMode} onDisplayModeChange={setDisplayMode}
-      pairControls={<>
-        <label className={styles.pairField}>
-          <span>Base asset</span>
-          <select aria-label="Base asset" value={base} onChange={event => setBase(event.target.value as Coin)}>
-            {(Object.keys(COIN_META) as Coin[]).map(coin => <option key={coin} value={coin} disabled={coin === quote}>{COIN_META[coin].symbol} — {COIN_META[coin].name}</option>)}
-          </select>
-        </label>
-        <button type="button" className={styles.swap} onClick={swapPair} disabled={isSwapping} aria-label="Swap comparison pair" title="Swap pair">⇄</button>
-        <label className={styles.pairField}>
-          <span>Quote asset</span>
-          <select aria-label="Quote asset" value={quote} onChange={event => setQuote(event.target.value as Coin)}>
-            {(Object.keys(COIN_META) as Coin[]).map(coin => <option key={coin} value={coin} disabled={coin === base}>{COIN_META[coin].symbol} — {COIN_META[coin].name}</option>)}
-          </select>
-        </label>
-      </>}
-      points={chartData} ticks={xAxisTicks}
-      formatTime={value => formatXAxis(value, selected.days)} formatAxis={formatRatio} axisWidth={88}
-      tooltip={<ComparisonTooltip base={base} quote={quote} startingPrice={firstPrice} />}
+      ranges={RANGES}
+      range={range}
+      onRangeChange={setRange}
+      displayMode={displayMode}
+      onDisplayModeChange={setDisplayMode}
+      pairControls={
+        <>
+          <label className={styles.pairField}>
+            <span>Base asset</span>
+
+            <select
+              aria-label="Base asset"
+              value={base}
+              onChange={event => setBase(event.target.value as Coin)}
+            >
+              {(Object.keys(COIN_META) as Coin[]).map(coin => (
+                <option
+                  key={coin}
+                  value={coin}
+                  disabled={coin === quote}
+                >
+                  {COIN_META[coin].symbol} — {COIN_META[coin].name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <button
+            type="button"
+            className={styles.swap}
+            onClick={swapPair}
+            disabled={isSwapping}
+            aria-label="Swap comparison pair"
+            title="Swap pair"
+          >
+            ⇄
+          </button>
+
+          <label className={styles.pairField}>
+            <span>Quote asset</span>
+
+            <select
+              aria-label="Quote asset"
+              value={quote}
+              onChange={event => setQuote(event.target.value as Coin)}
+            >
+              {(Object.keys(COIN_META) as Coin[]).map(coin => (
+                <option
+                  key={coin}
+                  value={coin}
+                  disabled={coin === base}
+                >
+                  {COIN_META[coin].symbol} — {COIN_META[coin].name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      }
+      points={chartData}
+      ticks={xAxisTicks}
+      formatTime={value => formatXAxis(value, selected.days)}
+      formatAxis={formatRatio}
+      axisWidth={88}
+      tooltip={
+        <ComparisonTooltip
+          base={base}
+          quote={quote}
+          startingPrice={firstPrice}
+        />
+      }
       low={rangeExtremes ? formatPairValue(rangeExtremes.low, quote) : null}
       high={rangeExtremes ? formatPairValue(rangeExtremes.high, quote) : null}
-      loading={isLoading} refreshing={isValidating} updated={justUpdated} error={Boolean(error)}
+      loading={isLoading}
+      refreshing={isValidating}
+      updated={justUpdated}
+      error={Boolean(error)}
       errorMessage="Unable to load comparison data."
     />
   );
