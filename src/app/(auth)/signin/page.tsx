@@ -7,6 +7,7 @@ import { Eye, EyeOff, LockKeyhole, Mail, ArrowRight } from "lucide-react";
 import { sendPasswordResetEmail, signInWithEmailAndPassword } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { authErrorMessage } from "@/lib/auth/authErrorMessage";
+import { isValidAuthEmail } from "@/lib/auth/formValidation";
 
 export default function SignInPage() {
   return <Suspense fallback={<div className="min-h-[75vh]" />}><SignInForm /></Suspense>;
@@ -23,7 +24,18 @@ function SignInForm() {
   const [notice, setNotice] = useState("");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setError(""); setNotice(""); setLoading(true);
+    event.preventDefault();
+
+    if (loading) return;
+
+    if (!isValidAuthEmail(email)) {
+      setError("Enter a valid email address.");
+      return;
+    }
+
+    setError("");
+    setNotice("");
+    setLoading(true);
     try {
       const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
       // Await a usable ID token before rendering pages that fetch protected data.
@@ -36,7 +48,12 @@ function SignInForm() {
   }
 
   async function resetPassword() {
-    if (!email.trim()) { setError("Enter your email address first."); return; }
+    if (loading) return;
+
+    if (!isValidAuthEmail(email)) {
+      setError("Enter a valid email address.");
+      return;
+    }
     setError(""); setNotice(""); setLoading(true);
     try {
       await sendPasswordResetEmail(auth, email.trim());
@@ -54,7 +71,7 @@ function SignInForm() {
         {error && <p role="alert" className="auth-error">{error}</p>}
         {notice && <p role="status" className="auth-notice">{notice}</p>}
         <form onSubmit={submit} className="space-y-4">
-          <label className="block text-sm font-medium">Email address<div className="auth-field mt-2"><Mail size={18}/><input type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" required /></div></label>
+          <label className="block text-sm font-medium">Email address<div className="auth-field mt-2"><Mail size={18}/><input type="email" maxLength={254} autoCapitalize="none" spellCheck={false} value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" required /></div></label>
           <label className="block text-sm font-medium">Password<div className="auth-field mt-2"><LockKeyhole size={18}/><input type={visible?"text":"password"} value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password" placeholder="Enter your password" required /><button type="button" aria-label={visible?"Hide password":"Show password"} onClick={()=>setVisible(!visible)}>{visible?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></label>
           <div className="flex justify-end"><button className="text-xs font-medium text-primary hover:underline" type="button" onClick={resetPassword} disabled={loading}>Forgot password?</button></div>
           <button className="btn-primary w-full justify-center" disabled={loading} type="submit">{loading?"Signing in…":"Sign in"}<ArrowRight size={16}/></button>
