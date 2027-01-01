@@ -892,4 +892,44 @@ body { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-s
   .enterprise-home .enterprise-meta-row > span:first-child { gap: 6px; }
   .enterprise-home .enterprise-mobile-live-label { display: inline; color: var(--foreground); font-size: 10px; letter-spacing: .08em; font-weight: 750; }
 }
+/* Cloudflare Turnstile */
+.vv-turnstile,
+.vv-turnstile > div {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
 
+.vv-turnstile {
+  margin-block: 4px;
+}
+
+/* Prevent mobile focus zoom across the entire application */
+@media (max-width: 840px), (pointer: coarse) {
+  input:not([type="checkbox"])
+       :not([type="radio"]) {
+    /* No styling here; see the combined selector below. */
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]),
+  textarea,
+  select,
+  [contenteditable]:not([contenteditable="false"]) {
+    font-size: 16px !important;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .auth-field input,
+  .vv-search input,
+  .enterprise-search input {
+    flex: 1;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .auth-field svg,
+  .auth-field button {
+    flex-shrink: 0;
+  }
+}
