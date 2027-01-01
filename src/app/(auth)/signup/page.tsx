@@ -22,6 +22,8 @@ import {
 } from "@/lib/auth/initializeSignupProfile";
 
 import { authErrorMessage } from "@/lib/auth/authErrorMessage";
+import Turnstile from "@/components/auth/Turnstile";
+import { isValidAuthEmail } from "@/lib/auth/formValidation";
 
 export default function SignUpPage() {
   const router = useRouter();
@@ -38,9 +40,20 @@ export default function SignUpPage() {
   const [pendingSignup, setPendingSignup] =
     useState<PendingSignup | null>(null);
 
-  async function completeProfile(pending: PendingSignup) {
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [challengeVersion, setChallengeVersion] = useState(0);
+
+  function refreshChallenge() {
+    setTurnstileToken("");
+    setChallengeVersion((version) => version + 1);
+  }
+
+  async function completeProfile(
+    pending: PendingSignup,
+    token: string
+  ) {
     try {
-      await initializeSignupProfile(pending);
+      await initializeSignupProfile(pending, token);
 
       setPendingSignup(null);
       setProfileWarning("");
@@ -55,19 +68,42 @@ export default function SignUpPage() {
   }
 
   async function retryProfile() {
-    if (!pendingSignup) return;
+    if (!pendingSignup || loading || !turnstileToken) return;
 
     setLoading(true);
 
     try {
-      await completeProfile(pendingSignup);
+      await completeProfile(pendingSignup, turnstileToken);
     } finally {
+      refreshChallenge();
       setLoading(false);
     }
   }
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    if (loading) return;
+
+    if (!name.trim()) {
+      setError("Enter your name.");
+      return;
+    }
+
+    if (!isValidAuthEmail(email)) {
+      setError("Enter a valid email address.");
+      return;
+    }
+
+    if (password.length < 8) {
+      setError("Password must contain at least 8 characters.");
+      return;
+    }
+
+    if (!turnstileToken) {
+      setError("Complete human verification first.");
+      return;
+    }
 
     setError("");
     setLoading(true);
@@ -88,10 +124,11 @@ export default function SignUpPage() {
       setPendingSignup(pending);
       setPassword("");
 
-      await completeProfile(pending);
+      await completeProfile(pending, turnstileToken);
     } catch (error: unknown) {
       setError(authErrorMessage(error, "signup"));
     } finally {
+      refreshChallenge();
       setLoading(false);
     }
   }
@@ -122,10 +159,15 @@ export default function SignUpPage() {
           <div role="status" className="auth-notice">
             <p>{profileWarning}</p>
 
+            <Turnstile
+              key={challengeVersion}
+              onTokenChange={setTurnstileToken}
+            />
+
             <button
               type="button"
               className="underline"
-              disabled={loading}
+              disabled={loading || !turnstileToken}
               onClick={() => void retryProfile()}
             >
               {loading ? "Retrying…" : "Retry profile setup"}
@@ -166,6 +208,9 @@ export default function SignUpPage() {
 
                 <input
                   type="email"
+                  maxLength={254}
+                  autoCapitalize="none"
+                  spellCheck={false}
                   value={email}
                   onChange={(event) =>
                     setEmail(event.target.value)
@@ -255,9 +300,14 @@ export default function SignUpPage() {
               </div>
             </fieldset>
 
+            <Turnstile
+              key={challengeVersion}
+              onTokenChange={setTurnstileToken}
+            />
+
             <button
               className="btn-primary w-full justify-center"
-              disabled={loading}
+              disabled={loading || !turnstileToken}
               type="submit"
             >
               {loading ? "Creating account…" : "Create account"}

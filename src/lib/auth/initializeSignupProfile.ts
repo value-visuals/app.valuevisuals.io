@@ -8,13 +8,10 @@ export type PendingSignup = {
   interests: string[];
 };
 
-// Initialize the profile using the exact Firebase user
-// returned by the signup process.
-export async function initializeSignupProfile({
-  user,
-  name,
-  interests,
-}: PendingSignup) {
+export async function initializeSignupProfile(
+  { user, name, interests }: PendingSignup,
+  turnstileToken: string
+) {
   if (auth.currentUser?.uid !== user.uid) {
     throw new Error("AUTH_REQUIRED");
   }
@@ -39,7 +36,10 @@ export async function initializeSignupProfile({
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ interests }),
+      body: JSON.stringify({
+        interests,
+        turnstileToken,
+      }),
       credentials: "omit",
       cache: "no-store",
     }
