@@ -50,7 +50,7 @@ export default function AssetPage({ asset }: { asset: AssetId }) {
   const isCrypto = asset === "bitcoin" || asset === "ethereum" || asset === "monero";
 
   return (
-    <main
+    <div
       className={styles.page}
       style={{ "--asset-accent": meta.accent } as CSSProperties}
     >
@@ -108,6 +108,6 @@ export default function AssetPage({ asset }: { asset: AssetId }) {
           Polymarket volume and liquidity are shown in USD regardless of the selected display currency.
         </p>
       </section>
-    </main>
+    </div>
   );
 }

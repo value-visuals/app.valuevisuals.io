@@ -68,7 +68,6 @@ export default function AppNavigation() {
     <header className="enterprise-header" ref={headerRef}>
       <div className="enterprise-header-inner">
         <Link href="/" className="enterprise-brand" aria-label="Value Visuals home" onClick={closeMenu}>
-          <span className="enterprise-brandmark"><span className="brandmark-bars"><i/><i/><i/><i/></span></span>
           <span className="enterprise-wordmark">value<span>visuals</span><b>.</b></span>
         </Link>
 
@@ -143,8 +142,23 @@ export default function AppNavigation() {
         <Link href="/dashboard/wallets" className={pathname.startsWith("/dashboard/wallets") ? "active" : ""}><Wallet size={21}/><span>Wallets</span></Link>
       </> : <>
         <Link href="/" className={isMarkets ? "active" : ""}><Compass size={21}/><span>Markets</span></Link>
-        <Link href="/#crypto"><Activity size={21}/><span>Crypto</span></Link>
-        <Link href="/#metals"><ChartNoAxesCombined size={21}/><span>Metals</span></Link>
+        <Link
+          href="/#crypto"
+          onNavigate={() => window.dispatchEvent(
+            new CustomEvent("vv:market-category", { detail: "Crypto" })
+          )}
+        >
+          <Activity size={21}/><span>Crypto</span>
+        </Link>
+
+        <Link
+          href="/#metals"
+          onNavigate={() => window.dispatchEvent(
+            new CustomEvent("vv:market-category", { detail: "Metals" })
+          )}
+        >
+          <ChartNoAxesCombined size={21}/><span>Metals</span>
+        </Link>
       </>}
     </nav>
   </>;
