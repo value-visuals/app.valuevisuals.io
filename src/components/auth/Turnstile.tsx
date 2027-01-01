@@ -9,7 +9,7 @@ type WidgetAPI = {
     options: {
       sitekey: string;
       action: "signup";
-      theme: "auto";
+      theme: "light" | "dark";
       size: "compact" | "flexible";
       appearance: "interaction-only";
       callback: (token: string) => void;
@@ -63,7 +63,7 @@ export default function Turnstile({
         widgetId = api.render(container, {
           sitekey: SITE_KEY,
           action: "signup",
-          theme: "auto",
+          theme: container.closest(".dark") ? "dark" : "light",
           size,
           appearance: "interaction-only",
 
