@@ -8,6 +8,7 @@ import { useCurrency } from "@/components/Currency";
 import HistoryChart from "./HistoryChart";
 import AssetMark from "@/components/market/AssetMark";
 import AssetPriceTooltip from "./AssetPriceTooltip";
+import { CHART_REFRESH_MS, formatChartAxis, parseChartTimestamp } from "@/lib/market/chartTime";
 
 /* =========================================================
  * Types
@@ -160,24 +161,8 @@ const RANGES = [
  *   milliseconds
  * ======================================================= */
 
-function normalizeTimestamp(
-  value: unknown
-): number {
-  const n = Number(value);
-
-  if (!Number.isFinite(n)) {
-    return NaN;
-  }
-
-  /*
-   * Unix seconds are currently ~1.7 billion.
-   * Unix milliseconds are ~1.7 trillion.
-   */
-  if (n > 0 && n < 100_000_000_000) {
-    return n * 1000;
-  }
-
-  return n;
+function normalizeTimestamp(value: unknown): number {
+  return parseChartTimestamp(value);
 }
 
 /* =========================================================
@@ -409,45 +394,8 @@ function formatFullMoney(
   }
 }
 
-function formatXAxis(
-  ts: number,
-  totalDays: number
-) {
-  const d = new Date(ts);
-
-  if (!Number.isFinite(d.getTime())) {
-    return "";
-  }
-
-  if (totalDays <= 1) {
-    return d.toLocaleTimeString(
-      undefined,
-      {
-        hour: "numeric",
-        minute: "2-digit",
-      }
-    );
-  }
-
-  if (totalDays <= 3) {
-    return d.toLocaleString(
-      undefined,
-      {
-        month: "short",
-        day: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-      }
-    );
-  }
-
-  return d.toLocaleDateString(
-    undefined,
-    {
-      month: "short",
-      day: "numeric",
-    }
-  );
+function formatXAxis(ts: number, totalDays: number) {
+  return formatChartAxis(ts, totalDays);
 }
 
 function formatPercent(
@@ -910,8 +858,7 @@ export default function PriceChart({
     url,
     fetchChart,
     {
-      refreshInterval:
-        60_000,
+      refreshInterval: CHART_REFRESH_MS,
 
       revalidateOnFocus:
         false,

@@ -18,6 +18,7 @@
  * We never manufacture weekend prices.
  */
 
+
 export type ChartRange =
   | "1d"
   | "2d"
@@ -161,25 +162,7 @@ export function getProviderRange(rangeInput: string | null | undefined): string 
 /* Timestamp helpers                                                          */
 /* -------------------------------------------------------------------------- */
 
-export function parseChartTimestamp(
-  value: number | string | Date | null | undefined
-): number {
-  if (value instanceof Date) {
-    const timestamp = value.getTime();
-    return Number.isFinite(timestamp) ? timestamp : NaN;
-  }
-
-  if (typeof value === "string") {
-    const parsed = Date.parse(value);
-    return Number.isFinite(parsed) ? parsed : NaN;
-  }
-
-  if (typeof value !== "number" || !Number.isFinite(value)) {
-    return NaN;
-  }
-
-  return Math.abs(value) < 100_000_000_000 ? value * 1000 : value;
-}
+export { parseChartTimestamp } from "./chartTime";
 
 /* -------------------------------------------------------------------------- */
 /* Calendar / trading-session helpers                                        */
