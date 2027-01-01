@@ -3,15 +3,17 @@
 import Script from "next/script";
 import { useEffect, useRef, useState } from "react";
 
+type TurnstileAction = "signup" | "signin";
+
 type WidgetAPI = {
   render: (
     container: HTMLElement,
     options: {
       sitekey: string;
-      action: "signup";
+      action: TurnstileAction;
       theme: "light" | "dark";
       size: "compact" | "flexible";
-      appearance: "interaction-only";
+      appearance: "interaction-only" | "always";
       callback: (token: string) => void;
       "expired-callback": () => void;
       "error-callback": () => void;
@@ -25,8 +27,10 @@ const SITE_KEY =
   process.env.NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY;
 
 export default function Turnstile({
+  action = "signup",
   onTokenChange,
 }: {
+  action?: TurnstileAction;
   onTokenChange: (token: string) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -35,6 +39,7 @@ export default function Turnstile({
 
   useEffect(() => {
     const container = containerRef.current;
+
     const api = (window as Window & {
       turnstile?: WidgetAPI;
     }).turnstile;
@@ -62,26 +67,37 @@ export default function Turnstile({
       try {
         widgetId = api.render(container, {
           sitekey: SITE_KEY,
-          action: "signup",
-          theme: container.closest(".dark") ? "dark" : "light",
+          action,
           size,
-          appearance: "interaction-only",
+
+          theme: container.closest(".dark")
+            ? "dark"
+            : "light",
+
+          appearance: action === "signin"
+            ? "always"
+            : "interaction-only",
 
           callback: (token) => {
             setFailed(false);
             onTokenChange(token);
           },
 
-          "expired-callback": () => onTokenChange(""),
+          "expired-callback": () => {
+            onTokenChange("");
+          },
 
           "error-callback": () => {
             onTokenChange("");
             setFailed(true);
           },
 
-          "timeout-callback": () => onTokenChange(""),
+          "timeout-callback": () => {
+            onTokenChange("");
+          },
         });
       } catch {
+        widgetId = undefined;
         setFailed(true);
       }
     };
@@ -98,7 +114,7 @@ export default function Turnstile({
         api.remove(widgetId);
       }
     };
-  }, [ready, onTokenChange]);
+  }, [ready, action, onTokenChange]);
 
   if (!SITE_KEY) {
     return (
@@ -125,8 +141,8 @@ export default function Turnstile({
 
       {failed && (
         <p role="alert" className="auth-error">
-          Human verification could not load. Refresh the page
-          and try again.
+          Human verification could not load.
+          Refresh the page and try again.
         </p>
       )}
     </div>
