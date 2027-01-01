@@ -7,6 +7,8 @@ import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmail
 import { auth } from "@/lib/firebase";
 import { initializeSignupProfile, type PendingSignup } from "@/lib/auth/initializeSignupProfile";
 import { authErrorMessage } from "@/lib/auth/authErrorMessage";
+import Turnstile from "@/components/auth/Turnstile";
+import { isValidAuthEmail } from "@/lib/auth/formValidation";
 
 type AuthMode = "signin" | "signup";
 
@@ -219,12 +221,23 @@ function AuthForm({
 
   const [pendingSignup, setPendingSignup] =
     useState<PendingSignup | null>(null);
-
+  
   const registering = mode === "signup";
 
-  async function completeProfile(pending: PendingSignup) {
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [challengeVersion, setChallengeVersion] = useState(0);
+
+  function refreshChallenge() {
+    setTurnstileToken("");
+    setChallengeVersion((version) => version + 1);
+  }
+
+  async function completeProfile(
+    pending: PendingSignup,
+    token: string
+  ) {
     try {
-      await initializeSignupProfile(pending);
+      await initializeSignupProfile(pending, token);
 
       setPendingSignup(null);
       setProfileWarning("");
@@ -240,22 +253,45 @@ function AuthForm({
   }
 
   async function retryProfile() {
-    if (!pendingSignup) return;
+    if (!pendingSignup || loading || !turnstileToken) return;
 
     setLoading(true);
 
     try {
-      if (await completeProfile(pendingSignup)) {
+      if (await completeProfile(pendingSignup, turnstileToken)) {
         onSuccess();
         router.refresh();
       }
     } finally {
+      refreshChallenge();
       setLoading(false);
     }
   }
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    if (loading) return;
+
+    if (!isValidAuthEmail(email)) {
+      setError("Enter a valid email address.");
+      return;
+    }
+
+    if (registering && !name.trim()) {
+      setError("Enter your name.");
+      return;
+    }
+
+    if (registering && password.length < 8) {
+      setError("Password must contain at least 8 characters.");
+      return;
+    }
+
+    if (registering && !turnstileToken) {
+      setError("Complete human verification first.");
+      return;
+    }
 
     setError("");
     setNotice("");
@@ -286,7 +322,7 @@ function AuthForm({
         setPendingSignup(pending);
         setPassword("");
 
-        if (!(await completeProfile(pending))) {
+        if (!(await completeProfile(pending, turnstileToken))) {
           return;
         }
       }
@@ -296,13 +332,16 @@ function AuthForm({
     } catch (cause) {
       setError(authErrorMessage(cause, mode));
     } finally {
+      if (registering) refreshChallenge();
       setLoading(false);
     }
   }
 
   async function resetPassword() {
-    if (!email.trim()) {
-      setError("Enter your email address first.");
+    if (loading) return;
+
+    if (!isValidAuthEmail(email)) {
+      setError("Enter a valid email address.");
       return;
     }
 
@@ -363,10 +402,15 @@ function AuthForm({
         <div role="status" className="auth-notice">
           {profileWarning}
 
+          <Turnstile
+            key={challengeVersion}
+            onTokenChange={setTurnstileToken}
+          />
+
           <button
             type="button"
             className="vv-auth-continue"
-            disabled={loading}
+            disabled={loading || !turnstileToken}
             onClick={() => void retryProfile()}
           >
             {loading ? "Retrying…" : "Retry profile setup"}
@@ -410,12 +454,14 @@ function AuthForm({
 
               <input
                 type="email"
+                maxLength={254}
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 autoComplete="email"
+                autoCapitalize="none"
+                spellCheck={false}
                 placeholder="you@example.com"
                 required
-                autoFocus
               />
             </span>
           </label>
@@ -514,9 +560,16 @@ function AuthForm({
             </div>
           )}
 
+          {registering && (
+            <Turnstile
+              key={challengeVersion}
+              onTokenChange={setTurnstileToken}
+            />
+          )}
+
           <button
             className="btn-primary vv-auth-submit"
-            disabled={loading}
+            disabled={loading || (registering && !turnstileToken)}
             type="submit"
           >
             {loading
